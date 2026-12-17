@@ -1,4 +1,4 @@
-"""Combinatorial purged CV (AFML Ch.7/12) for the RF meta-labeling model.
+"""Combinatorial purged CV for the RF meta-labeling model.
 
 N=6 date blocks, k=2 test blocks per split -> C(6,2)=15 splits,
 phi=(k/N)*C(N,k)=5 backtest paths. Paths are the 1-factorization of K6:
@@ -15,7 +15,7 @@ import itertools, numpy as np, pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import roc_auc_score, log_loss
 
-BASE = "workspace/goals/course-projects-and-assignments"
+BASE = "."
 df = pd.read_csv(f"{BASE}/hidden_files/aml-data/aml_events_v1.csv.gz",
                  parse_dates=["date", "exit_date"])
 df = df[~df.ambiguous].copy().sort_values("date").reset_index(drop=True)
@@ -92,8 +92,8 @@ for depth in [4, 6]:
     path_rows = [dict(depth=depth, path=i, pairs=str(PATHS[i]), **metrics(p))
                  for i, p in enumerate(p_path)]
     sp, pa = pd.DataFrame(split_rows), pd.DataFrame(path_rows)
-    sp.to_csv(f"{BASE}/files/aml-cpcv-splits-depth{depth}-2026-12-14.csv", index=False)
-    pa.to_csv(f"{BASE}/files/aml-cpcv-paths-depth{depth}-2026-12-14.csv", index=False)
+    sp.to_csv(f"{BASE}/results/aml-cpcv-splits-depth{depth}-2026-12-14.csv", index=False)
+    pa.to_csv(f"{BASE}/results/aml-cpcv-paths-depth{depth}-2026-12-14.csv", index=False)
     print(f"\n=== depth={depth} paths ===")
     print(pa.round(4).to_string(index=False))
     for col in ["auc", "filter_bps", "short_filter_bps", "long_filter_bps", "exposure"]:

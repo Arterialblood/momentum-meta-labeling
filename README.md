@@ -1,119 +1,56 @@
-# Can a Machine-Learning Filter Improve a Simple Trading Rule?
+# Can meta-labeling improve time-series momentum?
 
-Advanced Machine Learning project (CentraleSupélec × ESSEC MSc DSBA), December 2026.
+A 60-day momentum rule chooses the direction of each trade. A random forest decides whether to take it. Across 29,917 signals, the filter raised the mean gross return from −0.68 to +5.20 basis points per signal. Most of the gain came from skipping shorts.
 
-This README explains the project in plain terms, without assuming the reader knows
-López de Prado's *Advances in Financial Machine Learning* (AFML), the book the
-pipeline is based on. A short glossary of the book's terminology is included below.
+## Performance over time
 
-## The idea in one paragraph
+![Cumulative event returns for filtered and unfiltered 60-day momentum](figures/cumulative.png)
 
-A simple momentum rule says, for each asset, "go long" or "go short". On its own
-this rule roughly breaks even, because many of its trades lose money. Instead of
-asking machine learning to predict market direction (very hard), we ask it an
-easier question: **given that the rule wants to trade, is this particular trade
-likely to make money?** A random forest learns to answer that question from past
-trades, and we only take the trades it approves. The project tests whether this
-filter genuinely improves realised performance, or whether the apparent gain is
-an artefact of one lucky train/test split.
+Each signal has equal weight. Skipped signals contribute zero. Holding periods overlap, so the curve sums gross event returns and cannot be interpreted as portfolio wealth or annualized.
 
-## Background concepts (AFML terminology, explained)
+## Which trades did the filter skip?
 
-- **Event.** Prices are a continuous time series, but trades happen at discrete
-  moments. Each time the primary rule signals a trade, that moment is an
-  *event*. Here: one event every 5 trading days per asset, after a 252-day
-  warm-up, giving roughly 30,000 events across 50 assets.
+![Long and short returns before and after filtering](figures/long-short.png)
 
-- **Triple-barrier labelling.** To label a past event, we look at what happened
-  after entry and stop at the first of three "barriers": a profit-taking barrier
-  (+2σ), a stop-loss barrier (−2σ), or a time barrier (10 trading days).
-  σ is a volatility estimate from realised variance. If the profit barrier is hit
-  first, the label is 1 ("this trade paid off"); otherwise 0. This labels trades
-  by their actual outcome under realistic exit rules, instead of by the sign of
-  the return at an arbitrary fixed horizon.
+| Signals | Count | Unfiltered (bps) | Filtered (bps) | Accepted |
+| --- | ---: | ---: | ---: | ---: |
+| All | 29,917 | −0.68 | +5.20 | 62.0% |
+| Long | 17,796 | +10.42 | +9.63 | 95.8% |
+| Short | 12,121 | −16.96 | −1.29 | 12.3% |
 
-- **Meta-labelling.** The labelling is "meta" because the model does not learn
-  "will the price go up?" — it learns "will the primary rule's bet pay off?".
-  The work is split in two: the primary rule chooses the *side* (long/short),
-  the secondary ML model chooses *whether to trade at all* (and, in general,
-  how much). Predicting the success of an existing rule is usually easier than
-  predicting the market from scratch, and it lets the ML model focus on
-  rejecting bad trades rather than finding good ones.
+The filter reduced short-side losses. Shorts still lost money on average, and long-side performance fell slightly. The equity sample has survivorship bias and covers a largely rising market. The results may reflect a preference for long exposure in this sample.
 
-- **Purged cross-validation.** In finance, labels overlap in time: an event's
-  10-day outcome window can overlap the training period of a neighbouring event,
-  leaking future information into training and inflating scores. *Purging*
-  removes training events whose outcome windows overlap the test set, and an
-  *embargo* additionally drops a buffer period after each test block. This
-  project uses date-blocked purged CV with a 10-day embargo.
+## Method and validation
 
-- **Combinatorial purged CV (CPCV).** A single backtest path can be lucky.
-  CPCV splits the sample into 6 blocks, tests on every combination of 2 blocks
-  (15 splits), and recombines them into 5 complete out-of-sample paths. If the
-  result holds on all paths, it is unlikely to be a split artefact.
+- **Universe.** 40 equities from 2015 and five futures and five FX pairs from 2009, through 2026. Stock splits are back-adjusted and large futures roll gaps are flagged.
+- **Signals.** Sample every five trading days per asset after a 252-day warm-up. The sign of trailing 60-day momentum determines the side.
+- **Triple barriers.** Label a signal positive if it reaches the profit target before the stop or the 10-day time limit. The price barriers are ±2σ, using the 20-day mean of the square root of realized variance for σ.
+- **Filter.** Use volatility, trend, recent returns and asset class at entry. The main random forest has 300 trees, maximum depth 4 and minimum leaf size 50. Take trades when the estimated probability exceeds 0.5. XGBoost gives +3.42 bps per signal in the same comparison.
+- **Validation.** Use five date blocks, purge overlapping training events and apply a 10-day embargo. For combinatorial purged cross-validation (CPCV), hold out two of six blocks at a time and recombine 15 splits into five paths.
 
-## Method
+![Gross returns across five CPCV paths](figures/cpcv.png)
 
-- **Primary rule**: 60-day time-series momentum sets the side (long/short).
-- **Labels**: triple-barrier as above (±2σ, σ from the 20-day mean of
-  sqrt(realised variance), 10-day vertical barrier).
-- **Secondary model**: random forest (course Session 7, trees/forests/boosting)
-  predicts P(trade pays off); trades are taken only when the probability
-  exceeds 0.5. XGBoost is run as a comparison. Features describe the market
-  context at entry (volatility, trend strength, recent returns, asset class).
-- **Validation**: purged CV with embargo for the main table; CPCV (5 paths)
-  as a robustness check; cost and era sensitivity analyses.
-- **Data**: VOLARE realised-variance dataset (Cipollini et al. 2026,
-  doi:10.48550/arXiv.2602.19732) — 40 stocks (2015–2026), 5 futures and
-  5 FX pairs (2009–2026). Stock splits are back-adjusted; futures roll gaps
-  are flagged and shown not to drive the results.
+Mean gross return was +4.39 bps per signal across the five paths. They share observations and cannot be treated as independent trials.
 
-## Main results (formal recomputation, random forest depth=4)
+## Transaction costs
 
-- Taking every trade at fixed size: **−0.68 bps per event**.
-  Taking only trades the filter approves: **+5.20 bps per event** (gross of costs).
-- The gain comes almost entirely from rejecting short trades: the short side
-  improves from **−16.96 to −1.29 bps per event** (only 12.3% of shorts pass
-  the filter), while filtered longs (+9.63) slightly underperform fixed size
-  (+10.42). In this sample — mostly a bull market with survivorship bias in the
-  stock universe — momentum shorts systematically lose, and the filter's main
-  job is to refuse them.
-- CPCV: all **5/5 paths** are filter-positive (mean +4.39 bps/event), so the
-  result is not a single-split artefact.
-- Honest limits: break-even transaction cost is **8.40 bps per trade**; at
-  10 bps round-trip cost the filtered strategy turns negative. Gains are
-  concentrated after equities enter the sample in 2015 and have thinned in
-  2020–2026.
+![Net return versus round-trip cost per executed trade](figures/costs.png)
 
-**Conclusion.** Meta-labelling's value here is not picking better trades but
-refusing bad ones — above all the systematically losing short signals. The
-secondary model adds value as a risk filter, not as a direction predictor.
+Costs apply only to executed trades. At 5 bps per round trip the filter earned +2.10 bps per signal. At 10 bps it lost 0.99 bps. The estimated break-even cost was 8.40 bps per trade.
 
-## Data availability
+## Data and reproduction
 
-The raw VOLARE CSVs (~99 MB in total: stocks ~73 MB, forex ~13 MB, futures
-~13 MB) are **not included in this repository** because of their size. They are
-stored in the author's Google Drive (`01_研究` folder:
-`realized_variance_stocks_20261030.csv` and the forex/futures counterparts).
-Download the VOLARE dataset from its source (citation above) and place the
-three CSVs alongside the scripts to reproduce. Derived event tables and
-out-of-fold predictions (`.csv.gz`) are likewise kept locally.
+Use the [VOLARE realized-variance dataset](https://doi.org/10.48550/arXiv.2602.19732). Place the three `realized_variance_*.csv` files for stocks, futures and FX in `hidden_files/aml-data/` under the repository root. Raw data and derived event-level files are excluded.
 
-## Repository structure
+Run from the repository root. The scripts write intermediate data under `hidden_files/aml-data/` and summary tables under `results/`. Running them can overwrite existing results.
 
-- `aml_pipeline_check.py` — data checks, event construction, triple-barrier labelling
-- `aml_meta_label_rf_v1.py` — random-forest secondary model (main experiment)
-- `aml_meta_label_xgb_v1.py` — XGBoost comparison
-- `aml_rf_tuning_calibration.py` — hyperparameter tuning and probability calibration
-- `aml_cpcv_rf_2026-12-14.py` — combinatorial purged CV
-- `aml_formal_main_table_2026-12-15.py` — formal main-table recomputation
-- `results/` — result notes (`.md`) and tables (`.csv`): formal main table,
-  CPCV paths, cost/era sensitivity, project design, report skeleton
+```bash
+python aml_pipeline_check.py
+python aml_meta_label_rf_v1.py
+python aml_meta_label_xgb_v1.py
+python aml_rf_tuning_calibration.py
+python aml_formal_main_table_2026-12-15.py
+python aml_cpcv_rf_2026-12-14.py
+```
 
-## References
-
-- López de Prado, M. (2018). *Advances in Financial Machine Learning*. Wiley.
-  (Ch. 3 labelling and meta-labelling; Ch. 7 purged cross-validation;
-  Ch. 12 CPCV.)
-- Cipollini et al. (2026). VOLARE realised-variance dataset.
-  doi:10.48550/arXiv.2602.19732
+See the [main results](results/aml-formal-main-table-2026-12-15.md), [model comparison](results/aml-formal-main-table-2026-12-15.csv) and [CPCV paths](results/aml-cpcv-paths-depth4-2026-12-14.csv). Earlier v1 experiments use different model settings. The figures here use the final depth-4 model.

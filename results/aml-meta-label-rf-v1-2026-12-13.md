@@ -1,6 +1,6 @@
 # AML 二级模型预跑结果 v1（2026-12-13）
 
-目的：在 Bohong 拍板「对称多空 vs long-only」之前，先用数据回答哪种设计更有故事。
+目的：比较对称多空与仅做多的表现。
 环境阻塞已解除：`hidden_files/aml-venv` 已装 scikit-learn 1.10.0（XGBoost 未装，RF 先行）。
 脚本 `aml_meta_label_rf_v1.py`；OOF 预测 `hidden_files/aml-data/aml_oof_rf_v1.csv.gz`；
 结果表 `aml-meta-label-rf-v1-results.csv`，特征重要性 `aml-meta-label-rf-v1-importance.csv`。
@@ -27,11 +27,11 @@
 - 剔除 326 个 extreme_gap 事件（疑似期货换月）后结论不变：-1.15 → +4.59 bps，AUC 0.526。
 - 连续仓位 max(0,2p-1) 因 p 集中在 0.5 附近、平均仓位仅约 0.035，总收益被压小；
   按单位仓位算为 +7.78 bps，与 filter 的 +7.39 bps/单位接近。正式版应做概率校准
-  或改用 AFML 的 bet-sizing 映射再比较。
+  或改用 的 bet-sizing 映射再比较。
 - MDI 重要性（全样本，仅描述）：mom60、sigma20、log(rv5)、log(rq5) 居前，
   jump_share 与半方差不对称次之，资产类别几乎不重要。
 
-## 解读（直接回答拍板问题）
+## 解读
 1. **meta-labeling 的价值几乎全部来自过滤空头**：做空事件固定仓位 -16.96 bps，
    RF 只放行 19.7% 的空头信号后收窄到 -1.93 bps；做多端 AUC 仅 0.502，
    filter 反而略降总收益（+10.42 → +9.08 bps）。
@@ -40,11 +40,11 @@
    这正是生存者偏差/蓝筹牛市背景下可证伪、可讨论的结论。
    long-only 作稳健性对照时结论会变成「几乎无增益」，单独作主实验故事反而弱。
 3. 资产类别差异明显：增益集中在股票（AUC 0.531），外汇 AUC≈0.500 基本学不到东西，
-   期货 filter 后略负。报告里按类别拆开报，避免把股票的结论冒充全资产结论。
+   期货 filter 后略负。不同资产类别的表现存在差异。
 
 ## 局限（正式版待办）
 - 未扣交易成本；filter 减少交易次数，扣成本后相对优势只会更大，但绝对收益需重估。
-- 未调参、未做概率校准、未跑 XGBoost 对照（Session 7 叙事需要 RF vs XGBoost）。
-- 日期分块 purged CV 不是 CPCV；Deflated Sharpe 与多路径回测仍待 12-16/17 做。
+- 未调参、未做概率校准、未跑 XGBoost 对照。
+- 日期分块 purged CV 不是 CPCV；Deflated Sharpe 与多路径回测不在本次预跑范围内。
 - 事件收益重叠（步长 5 日 < 窗口 10 日、横截面同日多资产），每事件 Sharpe
   不能直接年化，正式版需按日聚合组合收益再算。

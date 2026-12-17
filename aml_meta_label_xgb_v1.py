@@ -1,12 +1,12 @@
 """XGBoost counterpart to aml_meta_label_rf_v1.py: identical events, features,
 date-block purged CV (embargo 10d) and metrics, so RF vs XGBoost is an
-apples-to-apples Session-7 comparison. No transaction costs in this table;
+apples-to-apples comparison. No transaction costs in this table;
 cost/era sensitivity is applied to OOF predictions afterwards."""
 import numpy as np, pandas as pd
 from xgboost import XGBClassifier
 from sklearn.metrics import roc_auc_score, brier_score_loss
 
-BASE = "workspace/goals/course-projects-and-assignments"
+BASE = "."
 df = pd.read_csv(f"{BASE}/hidden_files/aml-data/aml_events_v1.csv.gz",
                  parse_dates=["date", "exit_date"])
 df = df[~df.ambiguous].copy()
@@ -70,9 +70,9 @@ rows.append(metrics(res[~res.extreme_gap_in_window], "all_excl_extreme_gap"))
 out = pd.DataFrame(rows)
 pd.set_option("display.width", 250)
 print(out.round(4).to_string(index=False))
-out.to_csv(f"{BASE}/files/aml-meta-label-xgb-v1-results.csv", index=False)
+out.to_csv(f"{BASE}/results/aml-meta-label-xgb-v1-results.csv", index=False)
 
 m = make_model(); m.fit(res[FEATS], res.label)
 imp = pd.Series(m.feature_importances_, index=FEATS).sort_values(ascending=False)
 print("\nXGB importance (full-sample, descriptive):\n", imp.round(4).to_string())
-imp.to_csv(f"{BASE}/files/aml-meta-label-xgb-v1-importance.csv")
+imp.to_csv(f"{BASE}/results/aml-meta-label-xgb-v1-importance.csv")

@@ -6,7 +6,7 @@ import numpy as np, pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import roc_auc_score, log_loss, brier_score_loss
 
-BASE = "workspace/goals/course-projects-and-assignments"
+BASE = "."
 df = pd.read_csv(f"{BASE}/hidden_files/aml-data/aml_events_v1.csv.gz",
                  parse_dates=["date", "exit_date"])
 df = df[~df.ambiguous].copy()
@@ -69,7 +69,7 @@ rows.append(metrics(res[~res.extreme_gap_in_window], "all_excl_extreme_gap"))
 out = pd.DataFrame(rows)
 pd.set_option("display.width", 250)
 print(out.round(4).to_string(index=False))
-out.to_csv(f"{BASE}/files/aml-meta-label-rf-v1-results.csv", index=False)
+out.to_csv(f"{BASE}/results/aml-meta-label-rf-v1-results.csv", index=False)
 
 # feature importance on full sample (descriptive only)
 m = RandomForestClassifier(n_estimators=500, max_depth=6, min_samples_leaf=50,
@@ -77,4 +77,4 @@ m = RandomForestClassifier(n_estimators=500, max_depth=6, min_samples_leaf=50,
 m.fit(res[FEATS], res.label)
 imp = pd.Series(m.feature_importances_, index=FEATS).sort_values(ascending=False)
 print("\nMDI importance (full-sample, descriptive):\n", imp.round(4).to_string())
-imp.to_csv(f"{BASE}/files/aml-meta-label-rf-v1-importance.csv")
+imp.to_csv(f"{BASE}/results/aml-meta-label-rf-v1-importance.csv")

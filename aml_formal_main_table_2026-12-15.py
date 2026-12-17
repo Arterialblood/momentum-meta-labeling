@@ -11,7 +11,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import roc_auc_score, log_loss, brier_score_loss
 from xgboost import XGBClassifier
 
-BASE = "workspace/goals/course-projects-and-assignments"
+BASE = "."
 df = pd.read_csv(f"{BASE}/hidden_files/aml-data/aml_events_v1.csv.gz",
                  parse_dates=["date", "exit_date"])
 df = df[~df.ambiguous].copy()
@@ -66,7 +66,7 @@ for t in ["stocks", "futures", "forex"]:
     rows.append(row(df[df.asset_type == t], t))
 rows.append(row(df[~df.extreme_gap_in_window], "all_excl_extreme_gap"))
 main = pd.DataFrame(rows)
-main.to_csv(f"{BASE}/files/aml-formal-main-table-2026-12-15.csv", index=False)
+main.to_csv(f"{BASE}/results/aml-formal-main-table-2026-12-15.csv", index=False)
 print(main.round(4).to_string(index=False))
 
 # cost sensitivity (RF formal): round-trip cost charged per trade taken
@@ -145,11 +145,10 @@ AUC/log-loss 选定，与 CPCV 主配置一致）；XGBoost 沿用 v1 参数作�
   RF filter {g.filt.mean()*1e4:+.2f} bps/cohort。主口径仍为事件等权，
   两者差异来自事件密度随时间变化（2015 年股票入样后事件数大增）。
 
-## 剩余
+## 解释边界
 
-- 只剩写 5 页报告并在 2026-12-17 23:00 前提交；Deflated Sharpe
-  不做则在报告中声明（事件重叠、每事件收益不可直接年化）。
+事件存在重叠，每事件收益不可直接年化。
 """
-with open(f"{BASE}/files/aml-formal-main-table-2026-12-15.md", "w") as f:
+with open(f"{BASE}/results/aml-formal-main-table-2026-12-15.md", "w") as f:
     f.write(md)
 print("written md")

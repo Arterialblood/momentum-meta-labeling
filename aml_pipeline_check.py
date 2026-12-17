@@ -10,7 +10,7 @@ import glob
 import numpy as np
 import pandas as pd
 
-DATA = "workspace/goals/course-projects-and-assignments/hidden_files/aml-data"
+DATA = "./hidden_files/aml-data"
 OUT_EVENTS = f"{DATA}/aml_events_v1.csv.gz"
 
 frames = []

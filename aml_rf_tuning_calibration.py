@@ -7,7 +7,7 @@ import itertools, numpy as np, pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import roc_auc_score, log_loss, brier_score_loss
 
-BASE = "workspace/goals/course-projects-and-assignments"
+BASE = "."
 df = pd.read_csv(f"{BASE}/hidden_files/aml-data/aml_events_v1.csv.gz",
                  parse_dates=["date", "exit_date"])
 df = df[~df.ambiguous].copy().sort_values("date").reset_index(drop=True)
@@ -46,7 +46,7 @@ for depth, leaf in itertools.product([4,6,8], [20,50,100]):
         long_filter_bps=((p>0.5)[~short]*r[~short]).mean()*1e4))
     print(rows[-1], flush=True)
 out = pd.DataFrame(rows)
-out.to_csv(f"{BASE}/files/aml-rf-tuning-2026-12-13.csv", index=False)
+out.to_csv(f"{BASE}/results/aml-rf-tuning-2026-12-13.csv", index=False)
 print(out.round(4).to_string(index=False))
 
 # Calibration of existing v1 OOF predictions (RF 500 trees, XGB)
@@ -57,4 +57,4 @@ for name in ["rf","xgb"]:
         p_mean=("p","mean"), label_rate=("label","mean"),
         ret_bps=("exit_ret", lambda s: s.mean()*1e4))
     print(f"\nCalibration {name}:\n", g.round(4).to_string())
-    g.to_csv(f"{BASE}/files/aml-calibration-{name}-2026-12-13.csv")
+    g.to_csv(f"{BASE}/results/aml-calibration-{name}-2026-12-13.csv")
